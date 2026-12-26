@@ -1,4 +1,4 @@
-name: Build two RustDesk copies
+name: Build six RustDesk copies
 
 on:
   workflow_dispatch:
@@ -94,7 +94,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        copy: [1, 2]
+        copy: [1, 2, 3, 4, 5, 6]
         job:
           # - { target: i686-pc-windows-msvc        , os: windows-2022                  }
           # - { target: x86_64-pc-windows-gnu       , os: windows-2022                  }
@@ -385,3 +385,30 @@ jobs:
         with:
           name: RustDesk${{ matrix.copy }}
           path: ./rustdesk
+
+  download-links:
+    name: Download links
+    needs: [build-for-windows-flutter]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - name: Write download links
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          list=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" --jq '.artifacts[] | "\(.name) \(.id)"')
+          echo "## روابط تحميل النسخ" >> "$GITHUB_STEP_SUMMARY"
+          for n in 1 2 3 4 5 6; do
+            id=$(echo "$list" | awk -v name="RustDesk$n" '$1 == name {print $2}')
+            if [ -n "$id" ]; then
+              line="$n- [تحميل RustDesk$n]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts/$id)"
+            else
+              line="$n- RustDesk$n: فشل البناء"
+            fi
+            echo "$line" >> "$GITHUB_STEP_SUMMARY"
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "$line"
+          done
